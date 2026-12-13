@@ -77,18 +77,3 @@ export function useStudyState(userId) {
 export function remainingMs(timer, now = Date.now()) {
   return Math.max(0, timer.endsAt ? timer.endsAt - now : timer.remaining)
 }
-
-export function reviewFor(records, now = Date.now()) {
-  const topics = new Map()
-  const answers = Object.values(records).filter(row => row.kind === 'quiz')
-    .sort((a, b) => a.updated_at.localeCompare(b.updated_at))
-  for (const { value, updated_at } of answers) {
-    const previous = topics.get(value.topic)
-    if (!previous && value.correct) continue
-    const stage = value.correct ? Math.min((previous?.stage ?? -1) + 1, 2) : -1
-    topics.set(value.topic, { topic: value.topic, domain: value.domain, stage,
-      due: Date.parse(updated_at) + [1, 1, 3, 7][stage + 1] * 86400000 })
-  }
-  return [...topics.values()].filter(row => row.due <= now || row.stage === -1)
-    .sort((a, b) => Number(b.stage === -1) - Number(a.stage === -1) || a.due - b.due)
-}

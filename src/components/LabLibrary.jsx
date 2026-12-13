@@ -4,7 +4,7 @@ import { canonicalLabId } from '../data/labs.js'
 
 const date = time => new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-export function LabLibrary({ labs, state, done, initialLab, onCoach, onFocus }) {
+export function LabLibrary({ labs, state, done, initialLab, onFocus, onPrompt }) {
   const [query, setQuery] = useState('')
   const [domain, setDomain] = useState('all')
   const [status, setStatus] = useState('all')
@@ -51,12 +51,12 @@ export function LabLibrary({ labs, state, done, initialLab, onCoach, onFocus }) 
     <div className="day-list">{filtered.map(lab => <LabRow key={lab.id} lab={lab} state={state}
       attempts={attempts.get(lab.id) || []} legacy={lab.aliases.map(id => done[id]).filter(Boolean).sort().at(-1)}
       selected={selected === lab.id} onSelect={() => setSelected(selected === lab.id ? null : lab.id)}
-      onCoach={onCoach} onFocus={onFocus}/>)}</div>
+      onFocus={onFocus} onPrompt={onPrompt}/>)}</div>
     {filtered.length === 0 && <p>No labs match these filters.</p>}
   </section>
 }
 
-function LabRow({ lab, state, attempts, legacy, selected, onSelect, onCoach, onFocus }) {
+function LabRow({ lab, state, attempts, legacy, selected, onSelect, onFocus, onPrompt }) {
   const ongoing = attempts.find(row => !row.value.finishedAt)
   const finished = attempts.filter(row => row.value.finishedAt).sort((a, b) => b.value.finishedAt.localeCompare(a.value.finishedAt))
   const id = 'lab:' + lab.id
@@ -91,8 +91,8 @@ function LabRow({ lab, state, attempts, legacy, selected, onSelect, onCoach, onF
       <div className="actions">
         {ongoing ? <a href={lab.url} target="_blank" rel="noreferrer">Resume lab ↗</a> :
           <button className="primary" disabled={locked} onClick={start}>{finished.length || legacy ? 'Repeat Lab' : 'Start Lab'}</button>}
-        <button onClick={() => onCoach(lab, ongoing?.value.position)}>Study with AI</button>
         <button onClick={() => onFocus(lab)}>Focus on lab</button>
+        <button onClick={() => onPrompt(lab)}>Study Prompt</button>
         <button aria-pressed={Boolean(settings.favorite)} disabled={locked} onClick={() => state.save(id, 'lab', { ...settings, favorite: !settings.favorite })}>Favorite</button>
       </div>
       {ongoing && <div className="field">
@@ -105,6 +105,11 @@ function LabRow({ lab, state, attempts, legacy, selected, onSelect, onCoach, onF
         <div className="actions"><button disabled={locked || !notes} onClick={async () => { if (await state.save(id, 'lab', { ...notes.settings, notes: notes.text }, notes.base)) setNotes(null) }}>Save notes</button>
           {notes && <button onClick={() => setNotes(null)}>Discard draft</button>}</div>
       </div>
+      <label>Personal difficulty <select value={settings.difficulty || ''} disabled={locked}
+        onChange={event => state.save(id, 'lab', { ...settings, difficulty: event.target.value })}>
+        <option value="">Unrated</option><option value="easy">Easy</option>
+        <option value="moderate">Moderate</option><option value="hard">Hard</option>
+      </select></label>
       {finished.length > 0 && <details><summary>Previous attempts</summary><ul>{finished.map(row => <li key={row.id}>{date(row.value.startedAt)} → {date(row.value.finishedAt)}{row.value.position ? ' · ' + row.value.position : ''}</li>)}</ul></details>}
     </div>}
   </article>

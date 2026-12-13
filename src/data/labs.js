@@ -68,6 +68,7 @@ const courseOverlap = [
 ]
 
 const guided = [
+  [2, 'MS-102 overlap · Verify a custom domain', 'microsoft-365/admin/setup/add-domain/', 'Use manual DNS verification with a disposable domain. Stop after verifying ownership, before changing mail routing.', ' Microsoft 365 test tenant, domain management access and a test DNS zone. Domain registration may cost money.'],
   [6, 'Cross-tenant synchronization', 'entra/identity/multi-tenant-organizations/cross-tenant-synchronization-configure', 'Configure provisioning and verify a scoped test user.', ' Two test tenants and applicable Entra licenses.'],
   [10, 'Configure certificate-based authentication', 'entra/identity/authentication/how-to-certificate-based-authentication', 'Configure certificate trust and validate a test certificate sign-in.', ' Test PKI, supported certificates and scoped users.'],
   [11, 'Scope a protected action', 'entra/identity/role-based-access-control/protected-actions-add', 'Bind a test permission to an authentication context and verify enforcement.', ' Entra P1, Conditional Access and a supported test action.'],
@@ -124,7 +125,7 @@ export function labCatalog(resources, studyDays) {
     })
   }
   for (const [day, title, path, detail, requirements] of guided) {
-    base.push({ id: 'exercise-' + path.split('/').at(-1), kind: 'Lab', domain: studyDays[day - 1].domain, planDay: day,
+    base.push({ id: 'exercise-' + path.replace(/\/$/, '').split('/').at(-1), kind: 'Lab', domain: studyDays[day - 1].domain, planDay: day,
       title, detail, requirements: tenant + requirements, url: ms + path, classification: 'Guided documentation exercise',
       sourceGroup: 'guided', aliases: [], checklist: false,
     })

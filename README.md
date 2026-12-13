@@ -1,6 +1,6 @@
 # SC-300 Study Command Center
 
-[Open the dashboard](https://m0us3.github.io/sc300-study-dashboard/). The React app uses GitHub Pages and Supabase project `abqvwxgosyjyqustynjh`. The existing checklist uses `study_progress`. Lab attempts, notes, favorites, focus sessions, quiz results and the latest coach turn use revision-checked records. A completed lab stays in the Lab Library and can be repeated indefinitely.
+[Open the dashboard](https://m0us3.github.io/sc300-study-dashboard/). The React app uses GitHub Pages and Supabase project `abqvwxgosyjyqustynjh`. The existing checklist uses `study_progress`. Lab attempts, notes, favorites, focus sessions, and self-graded knowledge checks use revision-checked records. A completed lab stays in the Lab Library and can be repeated indefinitely.
 
 ## Account setup
 
@@ -8,20 +8,11 @@ On the dashboard, select **Forgot or set password** and use the email of the exi
 
 In Supabase **Authentication → Configuration**, turn off **Allow new users to sign up** for this personal project. Leave the Email provider and password recovery enabled. In **URL Configuration**, use `https://m0us3.github.io/sc300-study-dashboard/` as the Site URL and allow that exact redirect. Add `http://127.0.0.1:5173/` only when testing locally.
 
-## Enable the optional coach
+## Studying
 
-Copy the **User UID** of the existing account from Supabase **Authentication → Users**. In a dedicated OpenAI project, create a restricted key that can call Responses. Store it in Supabase Edge Function secrets with `OPENAI_MODEL=gpt-6-luna` and `STUDY_OWNER_USER_ID=<existing user UUID>`. Use the dashboard Secrets editor or run these commands from the repository:
+The rule-based Study Coach prioritizes an interrupted session or lab, unfinished roadmap activities, reviews and then lab repetition. Each roadmap day includes an original active-recall check. Your self-assessed answers and manually recorded tutoring outcomes drive the one-, three- and seven-day reviews.
 
-```bash
-read -rsp 'OpenAI project key: ' study_openai_key
-printf '\n'
-read -rp 'Existing Supabase user UUID: ' study_owner_uuid
-npx supabase secrets set --project-ref abqvwxgosyjyqustynjh \
-  OPENAI_API_KEY="$study_openai_key" OPENAI_MODEL=gpt-6-luna STUDY_OWNER_USER_ID="$study_owner_uuid"
-unset study_openai_key study_owner_uuid
-```
-
-Defaults are 20 requests per UTC day and $4.50 reserved per UTC month. Set lower limits with `STUDY_COACH_DAILY_LIMIT` and `STUDY_COACH_MONTHLY_MICRODOLLARS` (one dollar = 1,000,000 microdollars). Each request reserves up to 11,000 uncached input tokens and 800 output tokens, including reasoning, before calling Responses. At [GPT-6 Luna’s standard pricing](https://developers.openai.com/api/docs/models/gpt-6-luna), this is $0.0015 reserved per request or $0.93 over a 31-day month at the default daily maximum. The function also accepts GPT-6.1 Terra with its own higher reservation. Other models require a verified rate entry. Set provider rate limits where available and use OpenAI project budget alerts for visibility. OpenAI project budgets are soft alerts. The app enforces its allowance in Supabase.
+Study Prompt creates editable text locally. Copy it into the assistant of your choice, or use the dashboard independently. Assistant links are optional and open separately. Private tutoring notes are saved to your account and excluded from the generated prompt. The project shortcut is saved on the current browser.
 
 ## Curriculum and development
 
@@ -36,10 +27,9 @@ node --test
 npm run build
 ```
 
-The existing GitHub Pages workflow publishes pushes to `main`. For another confirmed Supabase project, apply the additive migration after its base schema exists, then deploy the function. The function performs bearer-token verification internally.
+The existing GitHub Pages workflow publishes pushes to `main`. For another confirmed Supabase project, apply the additive migration after its base schema exists.
 
 ```bash
 npx supabase link --project-ref YOUR_CONFIRMED_PROJECT_REF
 npx supabase db push
-npx supabase functions deploy study-coach --project-ref YOUR_CONFIRMED_PROJECT_REF
 ```

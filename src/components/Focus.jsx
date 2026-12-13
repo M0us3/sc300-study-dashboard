@@ -7,7 +7,7 @@ const recovery = {
   Practice: 'Answer one question and explain your reasoning.',
 }
 
-export function Focus({ state, active, item, next, done, toggle, disabled, onExit, onCoach }) {
+export function Focus({ state, active, item, next, done, toggle, disabled, onExit, onPrompt }) {
   const [minutes, setMinutes] = useState(25)
   const [now, setNow] = useState(Date.now)
   const [short, setShort] = useState(false)
@@ -37,8 +37,8 @@ export function Focus({ state, active, item, next, done, toggle, disabled, onExi
       <p>{activity.detail}</p>
       <a href={activity.url} target="_blank" rel="noreferrer">Open activity ↗</a>
       <div className="actions">
+        <button onClick={() => onPrompt(activity, null, timer?.studyDuration || (timer?.phase !== 'break' && timer?.duration) || duration)}>Study Prompt</button>
         {activity.checklist !== false && <button disabled={disabled} onClick={() => toggle(activity)}>{done ? '✓ Activity complete' : 'Mark activity done'}</button>}
-        <button onClick={() => onCoach(activity)}>Study with AI</button>
       </div>
     </> : <p>Choose an activity from the roadmap or Lab Library.</p>}
     <div className="timer" aria-label={timer?.phase === 'break' ? 'Break timer' : 'Study timer'} role="timer">{clock}</div>
@@ -51,7 +51,7 @@ export function Focus({ state, active, item, next, done, toggle, disabled, onExi
           {[15, 25, 45].map(value => <option key={value} value={value}>{value} minutes</option>)}
         </select></label>
         <button className="primary" disabled={locked || !activity} onClick={() => state.save('focus:' + crypto.randomUUID(), 'focus', {
-          itemId: activity.id, phase: 'study', startedAt: new Date().toISOString(), endsAt: Date.now() + duration, remaining: duration, duration,
+          itemId: activity.id, phase: 'study', startedAt: new Date().toISOString(), endsAt: Date.now() + duration, remaining: duration, duration, studyDuration: duration,
         })}>Start timer</button>
       </>}
       {timer && <>

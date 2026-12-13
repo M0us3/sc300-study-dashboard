@@ -1,5 +1,0 @@
-project_id = "sc300-study-dashboard"
-
-[functions.study-coach]
-# The function verifies each bearer token with Supabase Auth.
-verify_jwt = false

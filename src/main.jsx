@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { supabase, configured } from './lib/supabase.js'
-import { useStudyState, reviewFor } from './lib/studyState.js'
+import { useStudyState } from './lib/studyState.js'
+import { nextStudy, reviewFor } from './lib/recommend.js'
 import { domains, resources as starterResources } from './data/resources.js'
 import { weeks, studyDays, dailyResources, extraResources } from './data/studyPlan.js'
 import { curriculum, examGuide, effectiveDate, verifiedDate, weightingNote, supplementalReading } from './data/curriculum.js'
@@ -11,7 +12,9 @@ import { udemyCourseURL, udemyForDay } from './data/udemy.js'
 import { AuthForm } from './components/Auth.jsx'
 import { LabLibrary, labForItem } from './components/LabLibrary.jsx'
 import { Focus } from './components/Focus.jsx'
-import { Coach } from './components/Coach.jsx'
+import { StudyCoach } from './components/StudyCoach.jsx'
+import { StudyPrompt } from './components/StudyPrompt.jsx'
+import { KnowledgeCheck } from './components/KnowledgeCheck.jsx'
 import './styles.css'
 
 const resources = [...starterResources, ...dailyResources, ...extraResources]
@@ -44,7 +47,7 @@ function Dashboard({ session, onPassword }) {
   const [view, setView] = useState('dashboard')
   const [selectedLab, setSelectedLab] = useState(null)
   const [focusChoice, setFocusChoice] = useState(null)
-  const [coach, setCoach] = useState(null)
+  const [promptTarget, setPromptTarget] = useState(null)
   const write = useRef(false)
   const progressRequest = useRef(0)
 
@@ -97,14 +100,9 @@ function Dashboard({ session, onPassword }) {
   }
 
   const rows = Object.values(state.records)
-  const active = rows.find(row => row.kind === 'focus' && !row.value.finishedAt)
-  const interrupted = rows.filter(row => row.kind === 'attempt' && !row.value.finishedAt)
-    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0]
   const review = reviewFor(state.records)
-  const repeat = review[0] && (studyDays.find(day => day.title === review[0].topic)?.lab ||
-    labs.find(lab => lab.title === review[0].topic) || labs.find(lab => lab.domain === review[0].domain))
-  const next = labs.find(lab => lab.id === interrupted?.value.labId) ||
-    scheduled.find(item => !done[item.id]) || repeat
+  const recommendation = nextStudy({ records: state.records, done, labs, scheduled, allItems, review, days: studyDays })
+  const { item: next, active } = recommendation
   const resumeItem = allItems.find(item => item.id === active?.value.itemId)
   const count = resources.filter(item => done[item.id]).length
   const pct = Math.round(count / resources.length * 100)
@@ -114,51 +112,56 @@ function Dashboard({ session, onPassword }) {
 
   function dashboard(section) {
     setView('dashboard')
-    setCoach(null)
     if (section) scrollToSection(section)
+  }
+
+  function showReview(day) {
+    setWeek(day.week)
+    setOpenDay(day.day)
+    dashboard('day-' + day.day)
   }
 
   function showLabs(lab = null) {
     setSelectedLab(lab?.id || null)
-    setCoach(null)
     setView('labs')
     scrollToSection('lab-library')
   }
 
   function showFocus(item = null) {
     setFocusChoice(item)
-    setCoach(null)
     setView('focus')
     scrollToSection('main-content')
   }
 
-  function showCoach(item, position, day) {
-    const lesson = day || studyDays.find(candidate => candidate.day === item?.planDay)
-    const lab = item?.kind === 'Lab' && labForItem(labs, item)
+  function showPrompt(item, day, duration) {
+    const lab = item?.kind === 'Lab' ? labForItem(labs, item) || item : day?.lab
+    const lesson = day || studyDays.find(candidate => candidate.day === item?.planDay ||
+      lab?.aliases?.includes(candidate.lab.id)) || studyDays.find(candidate => candidate.domain === item?.domain) || studyDays[0]
     const attempt = lab && rows.find(row => row.kind === 'attempt' && row.value.labId === lab.id && !row.value.finishedAt)
-    setCoach({ item, position: position || attempt?.value?.position, day: lesson })
-    scrollToSection('study-coach')
+    setPromptTarget({ day: lesson, lab, duration: duration ? Math.round(duration / 60000) : undefined,
+      position: attempt?.value.position, from: view })
+    setView('prompt')
+    scrollToSection('study-prompt')
   }
 
-  function showSavedCoach() {
-    const key = state.records['coach:latest']?.value.key || ''
-    const day = key.startsWith('day:') ? studyDays.find(candidate => 'day:' + candidate.day === key) : null
-    showCoach(allItems.find(item => item.id === key), undefined, day)
+  function closePrompt() {
+    setView(promptTarget.from)
+    scrollToSection(promptTarget.from === 'labs' ? 'lab-library' :
+      promptTarget.from === 'dashboard' ? 'day-' + promptTarget.day.day : 'main-content')
   }
 
   const status = <>
     {error && <p className="error" role="alert">{error} {retry && <button onClick={retry}>Retry</button>}</p>}
     {state.issue && <p className="error" role="alert">{state.issue.text} <button onClick={state.issue.retry || state.refresh}>{state.issue.retry ? 'Retry save' : 'Refresh'}</button></p>}
   </>
-  const coachPanel = coach && <div id="study-coach"><Coach key={coach.item?.id || coach.day?.day || 'general'} target={coach}
-    state={state} focus={active} review={review} days={studyDays} onClose={() => setCoach(null)}/></div>
-
   return <div className="layout">
     <aside className="sidebar">
       <div className="brand"><div className="mark" aria-hidden="true">✦</div><div><strong>STUDY / OS</strong><small>Identity Administrator</small></div></div>
       <nav aria-label="Study navigation">
         <button className={view === 'dashboard' && domain === 'all' ? 'active' : ''} onClick={() => { setDomain('all'); dashboard('main-content') }}>Overview</button>
         <button onClick={() => dashboard('daily-roadmap')}>Roadmap</button>
+        <button onClick={() => dashboard('study-coach')}>Study Coach</button>
+        <button onClick={() => showPrompt(next, recommendation.day)}>Study Prompt</button>
         <button className={view === 'labs' ? 'active' : ''} onClick={() => showLabs()}>Labs</button>
         {domains.map(d => <button className={domain === d.id && view === 'dashboard' ? 'active' : ''} key={d.id}
           onClick={() => { setDomain(d.id); dashboard('exam-blueprint') }}>{d.name}</button>)}
@@ -176,21 +179,15 @@ function Dashboard({ session, onPassword }) {
         <div className="sync">☁ {saving || state.busy ? 'Saving…' : loaded && state.ready ? 'Cloud sync active' : 'Cloud sync'} <button aria-label="Refresh from cloud" onClick={() => { if (!write.current) refreshProgress(); if (!state.busy) state.refresh() }}>↻</button></div>
       </header>
       {status}
+      {view === 'prompt' && <StudyPrompt target={promptTarget} days={studyDays} review={review} state={state} onClose={closePrompt}/>}
       {view === 'focus' && <><Focus state={state} active={active} item={resumeItem} next={focusChoice || (loaded ? next : null)}
         done={done[(resumeItem || focusChoice || next)?.id]} disabled={!loaded || Boolean(saving) || Boolean(done[(resumeItem || focusChoice || next)?.id])}
-        toggle={toggle} onExit={() => dashboard('main-content')} onCoach={showCoach}/>{coachPanel}</>}
-      {view === 'labs' && <>{coachPanel}<LabLibrary key={selectedLab || 'all'} labs={labs} state={state} done={done}
-        initialLab={selectedLab} onCoach={showCoach} onFocus={showFocus}/></>}
+        toggle={toggle} onExit={() => dashboard('main-content')} onPrompt={showPrompt}/></>}
+      {view === 'labs' && <LabLibrary key={selectedLab || 'all'} labs={labs} state={state} done={done}
+        initialLab={selectedLab} onFocus={showFocus} onPrompt={showPrompt}/>}
       {view === 'dashboard' && <>
-        <section className="focus" aria-label="Study controls">
-          <div>
-            <h2>{active ? 'Resume your study session' : 'Start studying'}</h2>
-            <p>{(resumeItem || (loaded && next))?.title || 'Choose an activity from the roadmap or Lab Library.'}</p>
-          </div>
-          <div className="actions"><button className="primary" onClick={() => showFocus()}>{active ? 'Resume Session' : 'Start Studying'}</button>
-            <button onClick={() => showLabs()}>Lab Library</button><button onClick={showSavedCoach}>AI Study Coach</button></div>
-        </section>
-        {coachPanel}
+        <StudyCoach recommendation={recommendation} loaded={loaded && state.ready}
+          onFocus={showFocus} onLab={showLabs} onReview={showReview} onPrompt={showPrompt}/>
         <section className="focus" aria-label="Your Udemy course">
           <div><p className="eyebrow">YOUR UDEMY COURSE · JOHN CHRISTOPHER</p><h2>Microsoft Identity and Access Administrator</h2></div>
           <Link className="primary" url={udemyCourseURL}>Open Udemy Course</Link>
@@ -201,9 +198,9 @@ function Dashboard({ session, onPassword }) {
           <div className="stat"><small>EXAM DOMAINS</small><strong>4<i> domains</i></strong><p>Study time {Math.round(rows.filter(row => row.kind === 'focus' && row.value.finishedAt).reduce((total, row) => total + (row.value.studyMs || 0), 0) / 60000)} min</p></div>
         </section>
         {review.length > 0 && <section className="section"><h2>Topics to review</h2><ul>{review.slice(0, 5).map(entry => {
-          const day = studyDays.find(candidate => candidate.title === entry.topic)
+          const day = studyDays.find(candidate => candidate.day === entry.day || candidate.title === entry.topic) || studyDays.find(candidate => candidate.domain === entry.domain)
           const lab = day ? labForItem(labs, day.lab) : labs.find(candidate => candidate.title === entry.topic || candidate.domain === entry.domain)
-          return <li key={entry.topic}>{entry.topic} {lab && <button onClick={() => showLabs(lab)}>Practice lab</button>} <button onClick={() => showCoach(day ? undefined : lab, undefined, day)}>Review with AI</button></li>
+          return <li key={entry.topic}>{entry.topic} {lab && <button onClick={() => showLabs(lab)}>Practice lab</button>} {day && <button onClick={() => showReview(day)}>Review lesson</button>}</li>
         })}</ul></section>}
         <Blueprint domain={domain} setDomain={setDomain} done={done}/>
         <section className="section" id="daily-roadmap">
@@ -214,7 +211,7 @@ function Dashboard({ session, onPassword }) {
           <div className="week-intro"><strong>{weeks[week - 1].days} · {weeks[week - 1].subtitle}</strong><p>{weeks[week - 1].description}</p></div>
           <div className="day-list">{studyDays.filter(day => day.week === week).map(day => <Day key={day.day} day={day}
             selected={openDay === day.day} onSelect={() => setOpenDay(openDay === day.day ? 0 : day.day)}
-            done={done} saving={saving} loaded={loaded} toggle={toggle} onLab={showLabs} onCoach={showCoach} onFocus={showFocus}/>)}</div>
+            done={done} saving={saving} loaded={loaded} toggle={toggle} onLab={showLabs} state={state} onFocus={showFocus} onPrompt={showPrompt}/>)}</div>
         </section>
         <section className="section" id="resource-library">
           <div className="section-title"><h2>Resource library</h2><span className="muted">{filtered.length} resources</span></div>
@@ -266,12 +263,12 @@ function Video({ video }) {
     {video.chapters.length > 0 && <details><summary>Chapters</summary><ul>{video.chapters.map(([time, label]) => <li key={time}><Link url={chapterUrl(video, time)}>{time} {label}</Link></li>)}</ul></details>}</>
 }
 
-function Day({ day, selected, onSelect, done, loaded, saving, toggle, onLab, onFocus, onCoach }) {
+function Day({ day, selected, onSelect, done, loaded, saving, toggle, onLab, onFocus, onPrompt, state }) {
   const completed = [day.lab, day.read].filter(item => done[item.id]).length
   const extra = labsForDay(labs, day.day)
   const reading = supplementalReading(day.day)
   const udemy = udemyForDay(day)
-  return <article className={'day-card ' + (selected ? 'expanded' : '')}>
+  return <article id={'day-' + day.day} className={'day-card ' + (selected ? 'expanded' : '')}>
     <button className="day-head" aria-expanded={selected} onClick={onSelect}><span className="day-number">DAY {String(day.day).padStart(2, '0')}</span>
       <span className="day-head-label"><strong>{day.title}</strong><small>{completed}/2 core tasks completed</small></span><span aria-hidden="true">{selected ? '−' : '+'}</span>
     </button>
@@ -292,7 +289,8 @@ function Day({ day, selected, onSelect, done, loaded, saving, toggle, onLab, onF
         <ul>{extra.map(lab => <li key={lab.id}><Link url={lab.url}>{lab.title}</Link> <button onClick={() => onLab(lab)}>Lab history</button></li>)}
           {reading.map(item => <li key={item.url}><Link url={item.url}>{item.title}</Link></li>)}</ul>
       </details>}
-      <div className="actions"><button onClick={() => onCoach(day.lab, undefined, day)}>Study with AI or take a knowledge check</button></div>
+      <KnowledgeCheck day={day} state={state}/>
+      <div className="actions"><button onClick={() => onPrompt(day.lab, day)}>Study Prompt</button></div>
     </div>}
   </article>
 }

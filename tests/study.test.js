@@ -1,3 +1,6 @@
+import { knowledgeChecks } from '../src/data/knowledgeChecks.js'
+import { nextStudy, reviewFor } from '../src/lib/recommend.js'
+import { makeStudyPrompt, publicProjectUrl } from '../src/lib/studyPrompt.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { resources } from '../src/data/resources.js'
@@ -5,7 +8,6 @@ import { dailyResources, studyDays } from '../src/data/studyPlan.js'
 import { curriculum } from '../src/data/curriculum.js'
 import { labCatalog } from '../src/data/labs.js'
 import { examVideos, trainingVideos } from '../src/data/videos.js'
-import { coachHandler } from '../supabase/functions/study-coach/handler.js'
 
 test('30 roadmap days retain 60 unique core IDs and have verified video metadata', () => {
   assert.equal(studyDays.length, 30)
@@ -29,60 +31,52 @@ test('official lab catalog has 29 numbered labs and maps legacy aliases to one h
   assert.deepEqual(roles.aliases, ['users-groups', 'sc300-d01-lab'])
 })
 
-const tokenOwner = 'owner'
-const requestBody = { requestId: 'bd66c541-2add-4c63-b893-34a5196319b3', action: 'quiz', context: 'MFA', message: '' }
-function fixture({ reservation = 'reserved', configured = true, upstream = 200 } = {}) {
-  const calls = []
-  const send = coachHandler({
-    env: name => ({ STUDY_OWNER_USER_ID: tokenOwner, OPENAI_API_KEY: configured ? 'mock' : undefined, SUPABASE_SERVICE_ROLE_KEY: 'mock' })[name],
-    authenticate: async (_url, _key, token) => token === 'invalid' ? undefined : token,
-    reserve: async (_url, _key, args) => { calls.push(args); return reservation },
-    request: async (_url, options) => {
-      calls.push(JSON.parse(options.body))
-      return Response.json({ status: 'completed', output: [{ content: [{ type: 'output_text', text: JSON.stringify({ text: 'Which method would you choose?', correct: null }) }] }] }, { status: upstream })
-    },
-  })
-  const request = (token, body = requestBody, origin = 'https://m0us3.github.io') => send(new Request('https://example.test', {
-    method: 'POST', headers: { ...(token ? { authorization: 'Bearer ' + token } : {}), origin }, body: JSON.stringify(body),
-  }))
-  return { calls, request }
-}
-
-test('coach rejects unknown origins, unsigned and non-owner requests before reserving', async () => {
-  const { calls, request } = fixture()
-  assert.equal((await request(tokenOwner, requestBody, 'https://other.example')).status, 403)
-  assert.equal((await request()).status, 401)
-  assert.equal((await request('invalid')).status, 401)
-  assert.equal((await request('someone-else')).status, 403)
-  assert.equal((await request(tokenOwner, { ...requestBody, action: 'browse' })).status, 400)
-  assert.equal((await request(tokenOwner, { ...requestBody, context: '字'.repeat(3000) })).status, 400)
-  assert.equal(calls.length, 0)
+test('each roadmap day has an original local question and explanation', () => {
+  assert.equal(knowledgeChecks.length, studyDays.length)
+  assert.equal(new Set(knowledgeChecks.map(([question]) => question)).size, studyDays.length)
+  assert.ok(knowledgeChecks.every(([question, answer]) => question.endsWith('?') && answer.length > 30))
 })
 
-test('coach fails closed for accounting failures, duplicate IDs, quota and missing AI config', async () => {
-  for (const [reservation, status] of [[null, 503], ['duplicate', 409], ['limit', 429]]) {
-    const { calls, request } = fixture({ reservation })
-    assert.equal((await request(tokenOwner)).status, status)
-    assert.equal(calls.length, 1)
+test('recommendations prioritize interrupted sessions, unfinished work, reviews and repeats', () => {
+  const labs = labCatalog([...resources, ...dailyResources], studyDays)
+  const done = Object.fromEntries(dailyResources.map(row => [row.id, '2026-12-12']))
+  const input = { done, labs, scheduled: dailyResources, allItems: [...dailyResources, ...labs], days: studyDays, review: [] }
+  assert.equal(nextStudy({ ...input, records: {} }).type, 'repeat')
+  assert.equal(nextStudy({ ...input, records: {}, review: [{ day: 11 }] }).day.day, 11)
+  assert.equal(nextStudy({ ...input, done: {}, records: {} }).type, 'scheduled')
+  const records = { a: { kind: 'attempt', value: { labId: labs[0].id } } }
+  assert.equal(nextStudy({ ...input, done: {}, records }).type, 'attempt')
+  records.f = { kind: 'focus', value: { itemId: dailyResources[6].id } }
+  assert.equal(nextStudy({ ...input, done: {}, records }).type, 'session')
+})
+
+test('recorded misses and subsequent correct answers progress through one, three and seven days', () => {
+  const records = {}
+  const answer = (day, correct) => ({ kind: 'quiz', updated_at: '2026-12-' + String(day).padStart(2, '0') + 'T00:00:00Z',
+    value: { topic: 'Entra roles', domain: 'identities', day: 1, correct } })
+  records.miss = answer(10, false)
+  assert.equal(reviewFor(records, Date.parse('2026-12-10'))[0].stage, -1)
+  for (const [date, delay] of [[11, 1], [12, 3], [15, 7]]) {
+    records[date] = answer(date, true)
+    assert.equal(reviewFor(records, Date.parse('2026-12-' + date)).length, 0)
+    assert.equal(reviewFor(records, Date.parse('2026-12-' + (date + delay)))[0].day, 1)
   }
-  const disabled = fixture({ configured: false })
-  assert.equal((await disabled.request(tokenOwner)).status, 503)
-  assert.equal(disabled.calls.length, 0)
-  const unavailable = fixture({ upstream: 500 })
-  assert.equal((await unavailable.request(tokenOwner)).status, 502)
-  assert.equal(unavailable.calls.length, 2)
 })
 
-test('coach reserves conservative cost and submits one bounded non-stored Responses request', async () => {
-  const { calls, request } = fixture()
-  const result = await request(tokenOwner)
-  assert.equal(result.status, 200)
-  assert.equal((await result.json()).correct, null)
-  assert.equal(calls[0].reserve_cost, 1500)
-  assert.equal(calls[0].day_cap, 20)
-  assert.equal(calls[0].month_cap, 4500000)
-  assert.equal(calls[1].model, 'gpt-6-luna')
-  assert.equal(calls[1].store, false)
-  assert.equal(calls[1].max_output_tokens, 800)
-  assert.equal(calls[1].tools, undefined)
+test('prompts use approved study references without copying saved notes or private input identifiers', () => {
+  const day = studyDays[10]
+  const privateId = '996f0b5a-4f60-4c8a-9bb6-9c25e1e2b3ee'
+  const { prompt } = makeStudyPrompt({
+    day, lab: day.lab, mode: 'Lab Instructor', duration: 15, step: 'Step 3: private note',
+    instructions: 'Keep it brief. Contact private@example.test. Tenant ID: ' + privateId,
+    days: studyDays, records: { q: { kind: 'quiz', updated_at: '2026-12-11', value: { day: 11, correct: false, answer: 'Private saved answer' } } },
+    review: [{ day: 11 }],
+  })
+  assert.match(prompt, /Conditional Access/)
+  assert.match(prompt, /Current lab step: 3/)
+  assert.match(prompt, /microsoftlearning\.github\.io/)
+  assert.match(prompt, /Recent incorrect attempts/)
+  assert.doesNotMatch(prompt, /Private saved answer|private note|private@example|996f0b5a/)
+  assert.equal(publicProjectUrl('https://chatgpt.com/g/g-p-example/project?foo=bar'), 'https://chatgpt.com/g/g-p-example/project')
+  assert.equal(publicProjectUrl('https://chatgpt.com.evil.example/g/g-p-example/project'), '')
 })
