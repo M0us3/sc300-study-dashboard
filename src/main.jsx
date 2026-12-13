@@ -9,6 +9,7 @@ import { curriculum, examGuide, effectiveDate, verifiedDate, weightingNote, supp
 import { microsoftPlaylist, examVideos, trainingVideos, chapterUrl } from './data/videos.js'
 import { labCatalog, labsForDay } from './data/labs.js'
 import { udemyCourseURL, udemyForDay } from './data/udemy.js'
+import { Appearance } from './components/Appearance.jsx'
 import { AuthForm } from './components/Auth.jsx'
 import { LabLibrary, labForItem } from './components/LabLibrary.jsx'
 import { Focus } from './components/Focus.jsx'
@@ -31,7 +32,7 @@ function scrollToSection(id) {
   requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }))
 }
 
-function Dashboard({ session, onPassword }) {
+function Dashboard({ session, onPassword, appearance }) {
   const uid = session.user.id
   const state = useStudyState(uid)
   const [done, setDone] = useState({})
@@ -176,7 +177,7 @@ function Dashboard({ session, onPassword }) {
     </aside>
     <main className="content" id="main-content">
       <header className="header"><div><p className="eyebrow">MICROSOFT CERTIFICATIONS / SC-300</p><h1>Study Command Center</h1></div>
-        <div className="sync">☁ {saving || state.busy ? 'Saving…' : loaded && state.ready ? 'Cloud sync active' : 'Cloud sync'} <button aria-label="Refresh from cloud" onClick={() => { if (!write.current) refreshProgress(); if (!state.busy) state.refresh() }}>↻</button></div>
+        <div className="header-tools">{appearance}<div className="sync">☁ {saving || state.busy ? 'Saving…' : loaded && state.ready ? 'Cloud sync active' : 'Cloud sync'} <button aria-label="Refresh from cloud" onClick={() => { if (!write.current) refreshProgress(); if (!state.busy) state.refresh() }}>↻</button></div></div>
       </header>
       {status}
       {view === 'prompt' && <StudyPrompt target={promptTarget} days={studyDays} review={review} state={state} onClose={closePrompt}/>}
@@ -296,6 +297,8 @@ function Day({ day, selected, onSelect, done, loaded, saving, toggle, onLab, onF
 }
 
 function App() {
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'soft-white')
+  const appearance = <Appearance theme={theme} onChange={setTheme}/>
   const [session, setSession] = useState(null)
   const [booting, setBooting] = useState(configured)
   const [password, setPassword] = useState(false)
@@ -319,9 +322,9 @@ function App() {
   if (booting) return <main className="login"><p>Signing you in…</p></main>
   return <>{error && <p role="alert" className="error">{error}</p>}
     {session ? <>
-      <div hidden={password}><Dashboard key={session.user.id} session={session} onPassword={() => setPassword(true)}/></div>
-      {password && <AuthForm setup onClose={() => setPassword(false)}/>}
-    </> : <AuthForm/>}</>
+      <div hidden={password}><Dashboard key={session.user.id} session={session} onPassword={() => setPassword(true)} appearance={appearance}/></div>
+      {password && <AuthForm setup onClose={() => setPassword(false)} appearance={appearance}/>}
+    </> : <AuthForm appearance={appearance}/>}</>
 }
 
 createRoot(document.getElementById('root')).render(<React.StrictMode><App/></React.StrictMode>)

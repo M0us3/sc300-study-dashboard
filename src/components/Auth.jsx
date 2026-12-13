@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase.js'
 
 const redirectTo = () => new URL(import.meta.env.BASE_URL, window.location.origin).href
 
-export function AuthForm({ setup = false, onClose }) {
+export function AuthForm({ setup = false, onClose, appearance }) {
   const [mode, setMode] = useState('password')
   const [email, setEmail] = useState(() => localStorage.getItem('sc300-email') || '')
   const [remember, setRemember] = useState(() => Boolean(localStorage.getItem('sc300-email')))
@@ -39,6 +39,7 @@ export function AuthForm({ setup = false, onClose }) {
   }
 
   return <main className="login"><div className="login-card">
+    {appearance}
     <h1>{setup ? 'Set your password' : 'Study Command Center'}</h1>
     <form onSubmit={submit}>
       {!setup && <>
