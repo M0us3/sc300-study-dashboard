@@ -1,3 +1,6 @@
+import { assessment } from './curriculum.js'
+import { dayVideo } from './videos.js'
+
 // SC-300 daily roadmap. Original five-week format + revised 2026 objective sequence.
 // IDs are deliberately stable: Supabase uses these to save progress across devices.
 export const weeks=[
@@ -10,7 +13,7 @@ export const weeks=[
 const GH='https://microsoftlearning.github.io/SC-300-Identity-and-Access-Administrator/Instructions/Labs/';
 const MS='https://learn.microsoft.com/en-us/';
 const officialVideos=[
- {title:'Microsoft Exam Prep · User identities',url:'https://www.youtube.com/watch?v=Dr46_Kv6bwQ',source:'Microsoft Learn · 2026'},
+ {title:'Microsoft Exam Prep · User identities',url:'https://www.youtube.com/watch?v=Dr46_Kv6bwQ',source:'Microsoft Learn'},
  {title:'Microsoft Exam Readiness · Authentication & access',url:'https://learn.microsoft.com/en-us/shows/exam-readiness-zone/preparing-for-sc-300-implement-authentication-and-access-management/',source:'Microsoft Learn Shows'},
  {title:'Microsoft Exam Readiness · Workload identities',url:'https://learn.microsoft.com/en-us/shows/exam-readiness-zone/preparing-for-sc-300-plan-and-implement-workload-identities/',source:'Microsoft Learn Shows'},
  {title:'Microsoft Exam Readiness · Identity governance',url:'https://learn.microsoft.com/en-us/shows/exam-readiness-zone/preparing-for-sc-300-plan-and-implement-identity-governance/',source:'Microsoft Learn Shows'},
@@ -36,7 +39,7 @@ const rows=[
  [11,'access','Conditional Access','Create and validate a report-only CA policy with break-glass exclusion.','Lab_13_ImplementAndTestAConditionalAccessPolicy.html','Implement and test Conditional Access','entra/identity/conditional-access/overview','Conditional Access overview','Start report-only; do not lock yourself out.'],
  [12,'access','Risk-based access and Identity Protection','Inspect user/sign-in risk signals and possible remediation actions.','Lab_14_EnableSignRiskPolicy.html','Sign-in risk policy','entra/id-protection/overview-identity-protection','Microsoft Entra ID Protection','P2 licensing often required; use documentation-based walkthrough if needed.'],
  [13,'access','Global Secure Access','Explore traffic profiles, Private Access, Internet Access, and client prerequisites.','https://learn.microsoft.com/en-us/entra/global-secure-access/quickstart-access-admin-center','Guided exercise: Global Secure Access setup','entra/global-secure-access/overview-what-is-global-secure-access','Global Secure Access overview','Feature/license requirements vary; do not deploy clients to production devices.'],
- [14,'access','Authentication testing and troubleshooting','Test MFA registration, smart lockout, and access policy behavior.','Lab_15_ConfigureAAD_MultiFactorAuthRegPolicy.html','MFA registration policy','entra/identity/authentication/howto-authentication-smart-lockout','Smart lockout settings','Finish with a mini-review of passkeys, CA, Identity Protection, and GSA.'],
+ [14,'access','Authentication testing and troubleshooting','Test MFA registration, smart lockout, and access policy behavior.','Lab_15_ConfigureAAD_MultiFactorAuthRegPolicy.html','MFA registration policy','entra/identity/authentication/howto-password-smart-lockout','Smart lockout settings','Finish with a mini-review of passkeys, CA, Identity Protection, and GSA.'],
  [15,'workloads','App registrations and service principals','Register an application and explain app object versus service principal.','Lab_19_RegisterAnApplication.html','Register an application','entra/identity-platform/app-objects-and-service-principals','Application objects and service principals','Use least-privilege permissions and test-only registrations.'],
  [16,'workloads','Azure managed identities','Compare system-assigned/user-assigned managed identities and avoid stored secrets.','Lab_16_UsingAzureKeyVaultForManagedIdentities.html','Managed identities with Key Vault','entra/identity/managed-identities-azure-resources/overview','Managed identities for Azure resources','Azure subscription and eligible resources may be needed.'],
  [17,'workloads','Enterprise apps and SSO','Configure enterprise app assignments and explain SAML/OIDC SSO tradeoffs.','Lab_20_ImplementAccessManagementForApps.html','Enterprise application access','entra/identity/enterprise-apps/what-is-application-management','Enterprise application management','Use a supported test app, not production integrations.'],
@@ -46,12 +49,12 @@ const rows=[
  [21,'workloads','Application integration review','Review SSO, App Proxy, managed identities, app roles and OAuth permissions.','https://learn.microsoft.com/en-us/entra/identity/app-proxy/application-proxy-add-on-premises-application','Guided exercise: application proxy architecture','entra/identity-platform/quickstart-register-app','Register an app quickstart','Review app consent and permission boundaries; do not publish a real internal app.'],
  [22,'governance','Entitlement management catalogs','Define access packages, catalogs, request policies, and approvals.','Lab_22_CreateAndManageACatalogOfResourcesInAADEntitlementManagement.html','Create an entitlement catalog','entra/id-governance/entitlement-management-overview','Entitlement management overview','Entra ID Governance licensing may be needed.'],
  [23,'governance','Terms of use and access requests','Practice terms-of-use requirements and audit reporting.','Lab_23_AddTermsOfUseAcceptanceReporting.html','Terms of use acceptance reporting','entra/identity/conditional-access/terms-of-use','Terms of use with Conditional Access','Use test users and report-only policies where applicable.'],
- [24,'governance','External user lifecycle','Plan connected organizations, sponsorship, expiry, and guest access reviews.','Lab_24_ManageTheLifecycleOfExternalUsersInAADIdentityGovernanceSettings%20.html','External user lifecycle','entra/id-governance/entitlement-management-external-users','External users in entitlement management','The hosted lab URL includes an encoded space.'],
+ [24,'governance','External user lifecycle','Plan connected organizations, sponsorship, expiry, and guest access reviews.','Lab_24_ManageTheLifecycleOfExternalUsersInAADIdentityGovernanceSettings%20.html','External user lifecycle','entra/id-governance/entitlement-management-external-users','External users in entitlement management','Use a test guest and check the access package expiry and removal behavior.'],
  [25,'governance','Access reviews','Create and validate a group/application access review and review decisions.','Lab_25_CreatingAccessReviewsForUsers.html','Create access reviews','entra/id-governance/create-access-review','Create an access review','P2/Entra governance licenses often required.'],
  [26,'governance','Privileged Identity Management','Configure eligible assignments, role activation, approval, and audits.','Lab_26_ConfigurePrivilegedIdentityManagementForAADRoles.html','Configure PIM for Entra roles','entra/id-governance/privileged-identity-management/pim-configure','What is Privileged Identity Management?','Practice with eligible test roles and emergency access protection.'],
  [27,'governance','PIM for Azure resources','Compare Entra-role PIM to Azure-resource PIM; review approvals and time limits.','Lab_11_AssignAzureResourceRolesInPrivilegedIdentityManagement.html','PIM for Azure resource roles','entra/id-governance/privileged-identity-management/pim-resource-roles-assign-roles','Assign Azure resource roles with PIM','Azure subscription and P2 licensing may be required.'],
  [28,'governance','Audit logs, KQL, and Secure Score','Investigate sign-in/audit events and propose an identity posture improvement.','Lab_28_MonitorIdentitySecureScore.html','Monitor Identity Secure Score','entra/identity/monitoring-health/concept-sign-ins','Microsoft Entra sign-in logs','Extra lab: Sentinel KQL (official Lab 27); workspace costs may apply.'],
- [29,'governance','End-to-end security capstone','Build a tenant identity scenario: users, CA, app permissions, PIM, governance and investigation.','Lab_27_MicrosoftSentinelKustoQueries.html','KQL identity investigation lab','entra/fundamentals/identity-secure-score','Identity Secure Score','Use the full scenario as a portfolio runbook; KQL lab may need a Sentinel workspace.'],
+ [29,'governance','End-to-end security capstone','Build a tenant identity scenario: users, CA, app permissions, PIM, governance and investigation.','Lab_27_MicrosoftSentinelKustoQueries.html','KQL identity investigation lab','entra/identity/monitoring-health/concept-identity-secure-score','Identity Secure Score','Use the full scenario as a portfolio runbook; KQL lab may need a Sentinel workspace.'],
  [30,'access','Practice exam and weak areas','Take the current practice assessment, review missed objectives, and plan retakes.','https://learn.microsoft.com/en-us/credentials/certifications/identity-and-access-administrator/','Current SC-300 practice assessment','credentials/certifications/resources/study-guides/sc-300','Current SC-300 objectives (Oct 28, 2026)','Prefer the updated AI Skills Navigator assessment; legacy Learn assessment is outdated.']
 ];
 export const studyDays=rows.map(([day,domain,title,goal,labPath,labTitle,readPath,readTitle,note])=>{
@@ -59,17 +62,17 @@ export const studyDays=rows.map(([day,domain,title,goal,labPath,labTitle,readPat
  const lab={
    id:'sc300-d'+String(day).padStart(2,'0')+'-lab',domain,kind:day===30?'Practice':'Lab',mins:25,
    title:'Day '+day+': '+labTitle,source:labPath.startsWith('http')?'Microsoft Learn · guided':'MicrosoftLearning · official hosted lab',
-   url:labPath.startsWith('http')?labPath:GH+labPath,detail:goal+' '+note,planDay:day
+   url:day===30?assessment:labPath.startsWith('http')?labPath:GH+labPath,detail:goal+' '+note,planDay:day
  };
  const read={id:'sc300-d'+String(day).padStart(2,'0')+'-read',domain,kind:'Read',mins:15,
    title:'Day '+day+': '+readTitle,source:'Microsoft Learn',
    url:readPath.startsWith('http')?readPath:MS+readPath,
    detail:'Read the relevant sections for '+title+'.',planDay:day};
- return {day,week,domain,title,goal,note,lab,read,video:officialVideos[Math.min(4,week-1)]};
+ return {day,week,domain,title,goal,note,lab,read,video:dayVideo(day)};
 });
 export const dailyResources=studyDays.flatMap(d=>[d.lab,d.read]);
 export const extraResources=[
- {id:'sc300-video-2026',domain:'identities',kind:'Video',mins:20,title:officialVideos[0].title,source:officialVideos[0].source,url:officialVideos[0].url,detail:'Updated 2026 Microsoft Learn exam-prep video.'},
+ {id:'sc300-video-2026',domain:'identities',kind:'Video',mins:20,title:officialVideos[0].title,source:officialVideos[0].source,url:officialVideos[0].url,detail:'Microsoft Learn exam prep. Use the current guide to confirm objective changes.'},
  {id:'sc300-video-auth',domain:'access',kind:'Video',mins:20,title:officialVideos[1].title,source:'Microsoft Learn Shows / Channel 9',url:officialVideos[1].url,detail:'Official exam-readiness video; compare against the 2026 objective changes.'},
  {id:'sc300-video-workload',domain:'workloads',kind:'Video',mins:20,title:officialVideos[2].title,source:'Microsoft Learn Shows / Channel 9',url:officialVideos[2].url,detail:'Apps, service principals, and workload identity exam prep.'},
  {id:'sc300-video-govern',domain:'governance',kind:'Video',mins:20,title:officialVideos[3].title,source:'Microsoft Learn Shows / Channel 9',url:officialVideos[3].url,detail:'Governance exam prep; review any changed objectives.'},

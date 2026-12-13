@@ -1,68 +1,329 @@
-import React,{useEffect,useMemo,useState} from 'react'
-import {createRoot} from 'react-dom/client'
-import {supabase,configured} from './lib/supabase.js'
-import {domains,resources as starterResources} from './data/resources.js'
-import {weeks,studyDays,dailyResources,extraResources} from './data/studyPlan.js'
-const udemyCourseURL='https://www.udemy.com/course/sc-300-course-microsoft-identity-and-access-administrator/'
-const resources=[...starterResources,...dailyResources,...extraResources]
+import React, { useEffect, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { supabase, configured } from './lib/supabase.js'
+import { useStudyState, reviewFor } from './lib/studyState.js'
+import { domains, resources as starterResources } from './data/resources.js'
+import { weeks, studyDays, dailyResources, extraResources } from './data/studyPlan.js'
+import { curriculum, examGuide, effectiveDate, verifiedDate, weightingNote, supplementalReading } from './data/curriculum.js'
+import { microsoftPlaylist, examVideos, trainingVideos, chapterUrl } from './data/videos.js'
+import { labCatalog, labsForDay } from './data/labs.js'
+import { udemyCourseURL, udemyForDay } from './data/udemy.js'
+import { AuthForm } from './components/Auth.jsx'
+import { LabLibrary, labForItem } from './components/LabLibrary.jsx'
+import { Focus } from './components/Focus.jsx'
+import { Coach } from './components/Coach.jsx'
 import './styles.css'
-const types=['All','Lab','Read','Video','Practice']
-const redirectURL=()=>new URL(import.meta.env.BASE_URL,window.location.origin).href
-function Login(){
- const [email,setEmail]=useState(''),[busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState('')
- async function submit(e){e.preventDefault();setBusy(true);setError('');setNotice('')
-  const {error:err}=await supabase.auth.signInWithOtp({email:email.trim(),options:{emailRedirectTo:redirectURL()}})
-  if(err)setError(err.message);else setNotice('Sign-in link sent. Open your email on this device.')
-  setBusy(false)
- }
- return <main className="login"><div className="login-card"><div className="mark">✦</div><p className="eyebrow">YOUR LEARNING SPACE</p><h1>Study smarter.<br/><em>Lab more.</em></h1><p className="muted">Your SC-300 labs, videos, reading, and private cloud-synced progress.</p><form onSubmit={submit}><label htmlFor="email">Email address</label><input id="email" type="email" autoComplete="email" required placeholder="you@example.com" value={email} onChange={e=>setEmail(e.target.value)}/><button className="primary" disabled={busy}>{busy?'Sending…':'Send sign-in link →'}</button></form>{notice&&<p className="notice">{notice}</p>}{error&&<p className="error">{error}</p>}<p className="hint">🔒 No password needed. Only you can read your saved progress.</p></div></main>
-}
-function Dashboard({session}){
- const [done,setDone]=useState({}),[loaded,setLoaded]=useState(false),[error,setError]=useState(''),[saving,setSaving]=useState('')
- const [domain,setDomain]=useState('all'),[kind,setKind]=useState('All'),[query,setQuery]=useState(''),[week,setWeek]=useState(1),[openDay,setOpenDay]=useState(1)
- const uid=session.user.id
- async function refresh(){const {data,error:e}=await supabase.from('study_progress').select('item_id,completed_at').eq('user_id',uid)
-  if(e){setError('Could not load progress: '+e.message);return}setDone(Object.fromEntries((data||[]).map(x=>[x.item_id,x.completed_at])));setError('');setLoaded(true)}
- useEffect(()=>{let active=true;(async()=>{const {data,error:e}=await supabase.from('study_progress').select('item_id,completed_at').eq('user_id',uid)
-  if(!active)return;if(e)setError('Could not load progress: '+e.message);else{setDone(Object.fromEntries((data||[]).map(x=>[x.item_id,x.completed_at])));setLoaded(true)}})()
-  return()=>{active=false}
- },[uid])
- async function toggle(item){if(!loaded||saving)return;setSaving(item.id);setError('')
-  const completed=Boolean(done[item.id])
-  const result=completed?await supabase.from('study_progress').delete().eq('user_id',uid).eq('item_id',item.id):
-   await supabase.from('study_progress').upsert({user_id:uid,item_id:item.id,completed_at:new Date().toISOString()},{onConflict:'user_id,item_id'})
-  if(result.error)setError('Save failed: '+result.error.message)
-  else setDone(prev=>{const next={...prev};if(completed)delete next[item.id];else next[item.id]=new Date().toISOString();return next})
-  setSaving('')
- }
- const filtered=useMemo(()=>resources.filter(r=>(domain==='all'||r.domain===domain)&&(kind==='All'||r.kind===kind)&&((r.title+' '+r.detail+' '+r.source).toLowerCase().includes(query.toLowerCase()))),[domain,kind,query])
- const count=resources.filter(r=>done[r.id]).length
- const pct=Math.round(count/resources.length*100)
- const next=resources.find(r=>r.kind==='Lab'&&!done[r.id])||resources.find(r=>!done[r.id])
- return <div className="layout"><aside className="sidebar"><div className="brand"><div className="mark">✦</div><div><strong>STUDY / OS</strong><small>Identity Administrator</small></div></div><p className="eyebrow">YOUR CERTIFICATION</p><nav><button className={domain==='all'?'active':''} onClick={()=>setDomain('all')}>◎ &nbsp; Overview</button>{domains.map((d,i)=><button className={domain===d.id?'active':''} key={d.id} onClick={()=>setDomain(d.id)}><span className="num">0{i+1}</span> {d.name}</button>)}</nav><div className="account"><span className="muted" title={session.user.email}>{session.user.email}</span><button onClick={()=>supabase.auth.signOut()}>Sign out ↗</button></div></aside><main className="content"><header className="header"><div><p className="eyebrow">MICROSOFT CERTIFICATIONS / SC-300</p><h1>Study Command Center</h1><p className="muted">Hands-on first. Small sessions. Real progress.</p></div><div className="sync">☁ {saving?'Saving…':loaded?'Cloud sync active':'Loading…'} <button title="Refresh progress from cloud" onClick={refresh}>↻</button></div></header>{error&&<p className="error">{error}</p>}
- <section className="focus" aria-label="Your Udemy course"><div><p className="eyebrow">YOUR UDEMY COURSE · JOHN CHRISTOPHER</p><h2>SC-300: Microsoft Identity and Access Administrator</h2><p>Open your course, resume your lessons, or practice the matching hands-on simulations. Sign in to Udemy with your enrolled account.</p></div><a className="primary" href={udemyCourseURL} target="_blank" rel="noopener noreferrer">Open Udemy course ↗</a></section>
- <section className="stats"><div className="stat"><small>YOUR PROGRESS</small><strong>{loaded?pct+'%':'—'}</strong><div className="meter"><div style={{width:pct+'%'}}/></div><p>Checklist items marked complete</p></div><div className="stat"><small>COMPLETED</small><strong>{loaded?count:'—'}<i> / {resources.length}</i></strong><p>Labs, reading, videos and practice</p></div><div className="stat"><small>EXAM DOMAINS</small><strong>4<i> domains</i></strong><p>Aligned to the current exam guide</p></div></section>
- {next&&loaded&&<section className="focus"><div><p className="eyebrow">● &nbsp; UP NEXT · HANDS-ON</p><h2>{next.title}</h2><p>{next.detail}</p><small>{next.mins} min suggested · {next.source}</small></div><a className="primary" href={next.url} target="_blank" rel="noopener noreferrer">Start this lab ↗</a></section>}
- <section className="section"><div className="section-title"><div><p className="eyebrow">EXAM BLUEPRINT</p><h2>Explore your domains</h2></div><a href="https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/sc-300" target="_blank" rel="noopener noreferrer">Official exam guide ↗</a></div><div className="domains">{domains.map((d,i)=>{const items=resources.filter(r=>r.domain===d.id),n=items.filter(r=>done[r.id]).length;return <button key={d.id} className={'domain '+(domain===d.id?'selected':'')} onClick={()=>setDomain(d.id)}><small>0{i+1} <span>{d.weight}</span></small><strong>{d.name}</strong><p>{d.summary}</p><div className="meter"><div style={{width:Math.round(n/items.length*100)+'%'}}/></div><small>{n}/{items.length} complete</small></button>})}</div></section>
 
- <section className="section" id="daily-roadmap"><div className="section-title"><div><p className="eyebrow">FIVE-WEEK ROADMAP · 30 DAYS</p><h2>Your daily study plan</h2><p className="muted">Hands-on first: each day gives you a direct lab, Microsoft reading, and a matching video.</p></div><span className="muted">{studyDays.filter(d=>done[d.lab.id]&&done[d.read.id]).length}/30 days fully completed</span></div>
- <div className="week-tabs" role="group" aria-label="Select study week">{weeks.map(w=><button key={w.id} className={week===w.id?'active':''} onClick={()=>{setWeek(w.id);setOpenDay(w.id===5?29:(w.id-1)*7+1)}}><strong>{w.name}</strong><small>{w.subtitle}</small></button>)}</div>
- <div className="week-intro"><strong>{weeks[week-1].days} · {weeks[week-1].subtitle}</strong><p>{weeks[week-1].description}</p></div>
- <div className="day-list">{studyDays.filter(d=>d.week===week).map(d=>{const n=[d.lab,d.read].filter(x=>done[x.id]).length;const selected=openDay===d.day;return <article className={'day-card '+(selected?'expanded':'')} key={d.day}><button className="day-head" onClick={()=>setOpenDay(selected?0:d.day)} aria-expanded={selected}><span className="day-number">DAY {String(d.day).padStart(2,'0')}</span><span className="day-head-label"><strong>{d.title}</strong><small>{n}/2 core tasks completed · {d.domain}</small></span><span aria-hidden="true">{selected?'−':'+'}</span></button>{selected&&<div className="day-body"><p>{d.goal}</p><div className="day-task-row">{[d.lab,d.read].map(item=><div className="day-task" key={item.id}><span>{item.kind==='Lab'?'⚗️':'📖'} {item.kind} · {item.mins} min</span><a href={item.url} target="_blank" rel="noopener noreferrer">{item.title} ↗</a><button disabled={!loaded||!!saving} className={'complete '+(done[item.id]?'checked':'')} onClick={()=>toggle(item)}>{done[item.id]?'✓ Completed':saving===item.id?'Saving…':'Mark done'}</button></div>)}</div><p className="day-note">Before you begin: {d.note}</p><div className="day-video">▶ Suggested video: <a href={d.video.url} target="_blank" rel="noopener noreferrer">{d.video.title} ↗</a> <span className="muted">({d.video.source})</span></div><div className="day-video">▶ John Christopher (Udemy): <a href={udemyCourseURL} target="_blank" rel="noopener noreferrer">Open your SC-300 course ↗</a><p className="muted">Find the matching lesson or simulation for {d.title} in your course curriculum.</p></div></div>}</article>})}</div>
- <div className="week-hint"><a href="https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/sc-300" target="_blank" rel="noopener noreferrer">2026 exam objectives ↗</a><span>Official labs may require subscriptions or trials; use documentation when unavailable.</span></div></section>
-  <section className="section"><div className="section-title"><div><p className="eyebrow">YOUR RESOURCE LIBRARY</p><h2>{domain==='all'?'Start learning':domains.find(d=>d.id===domain)?.name}</h2></div><span className="muted">{filtered.length} resources</span></div><div className="toolbar"><div className="filters">{types.map(t=><button key={t} className={kind===t?'active':''} onClick={()=>setKind(t)}>{t==='Read'?'Reading':t==='Video'?'Videos':t==='Lab'?'Labs':t}</button>)}</div><input aria-label="Search study resources" placeholder="Search resources…" value={query} onChange={e=>setQuery(e.target.value)}/></div><div className="items">{filtered.map(item=><article className={'item '+(done[item.id]?'done':'')} key={item.id}><div className={'type '+item.kind.toLowerCase()}>{item.kind==='Lab'?'⚗':item.kind==='Video'?'▶':item.kind==='Read'?'▤':'◎'}</div><div className="details"><small>{item.kind} · {item.mins} min · {item.source}</small><h3>{item.title}</h3><p>{item.detail}</p><a target="_blank" rel="noopener noreferrer" href={item.url}>Open resource ↗</a></div><button className={'complete '+(done[item.id]?'checked':'')} disabled={!loaded||Boolean(saving)} onClick={()=>toggle(item)}>{saving===item.id?'Saving…':done[item.id]?'✓ Done':'Mark done'}</button></article>)}{filtered.length===0&&<p className="empty">No resources match your filters.</p>}</div></section>
- <footer>SC-300 Study Command Center · Private progress via Supabase <span>Completed checkboxes don't guarantee exam readiness.</span></footer></main></div>
+const resources = [...starterResources, ...dailyResources, ...extraResources]
+const labs = labCatalog(resources, studyDays)
+const scheduled = studyDays.flatMap(day => [day.lab, day.read])
+const allItems = [...resources, ...labs]
+const types = ['All', 'Lab', 'Read', 'Video', 'Practice']
+
+function Link({ url, children, className }) {
+  return <a className={className} href={url} target="_blank" rel="noopener noreferrer">{children} ↗</a>
 }
-function App(){
- const [session,setSession]=useState(null),[booting,setBooting]=useState(configured),[error,setError]=useState('')
- useEffect(()=>{if(!supabase)return;let active=true
-  supabase.auth.getSession().then(({data,error:e})=>{if(active){if(e)setError(e.message);setSession(data.session);setBooting(false)}}).catch(e=>{if(active){setError(e.message);setBooting(false)}})
-  const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,s)=>{if(active){setSession(s);setBooting(false)}})
-  return()=>{active=false;subscription.unsubscribe()}
- },[])
- if(!configured)return <div className="login"><div className="login-card"><h1>Supabase configuration missing</h1><p>Check Vite environment variables.</p></div></div>
- if(booting)return <div className="login"><p>Signing you in…</p></div>
- if(error)return <div className="login"><p className="error">{error}</p></div>
- return session?<Dashboard session={session}/>:<Login/>
+
+function scrollToSection(id) {
+  requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }))
 }
+
+function Dashboard({ session, onPassword }) {
+  const uid = session.user.id
+  const state = useStudyState(uid)
+  const [done, setDone] = useState({})
+  const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState('')
+  const [retry, setRetry] = useState(null)
+  const [saving, setSaving] = useState('')
+  const [domain, setDomain] = useState('all')
+  const [kind, setKind] = useState('All')
+  const [query, setQuery] = useState('')
+  const [week, setWeek] = useState(1)
+  const [openDay, setOpenDay] = useState(1)
+  const [view, setView] = useState('dashboard')
+  const [selectedLab, setSelectedLab] = useState(null)
+  const [focusChoice, setFocusChoice] = useState(null)
+  const [coach, setCoach] = useState(null)
+  const write = useRef(false)
+  const progressRequest = useRef(0)
+
+  async function refreshProgress() {
+    const request = ++progressRequest.current
+    const { data, error: failure } = await supabase.from('study_progress').select('item_id, completed_at').eq('user_id', uid)
+    if (request !== progressRequest.current) return
+    if (failure) {
+      setError('Could not load checklist progress. Refresh to retry.')
+      return
+    }
+    setDone(Object.fromEntries(data.map(row => [row.item_id, row.completed_at])))
+    setLoaded(true)
+    setError('')
+  }
+
+  useEffect(() => {
+    refreshProgress()
+    const update = () => { if (!document.hidden && !write.current) refreshProgress() }
+    document.addEventListener('visibilitychange', update)
+    window.addEventListener('focus', update)
+    return () => {
+      progressRequest.current++
+      document.removeEventListener('visibilitychange', update)
+      window.removeEventListener('focus', update)
+    }
+  }, [uid])
+
+  async function toggle(item, completed = done[item.id]) {
+    if (!loaded || write.current) return
+    write.current = true
+    progressRequest.current++
+    setSaving(item.id)
+    setError('')
+    setRetry(null)
+    try {
+      const table = supabase.from('study_progress')
+      const result = completed
+        ? await table.delete().eq('user_id', uid).eq('item_id', item.id).eq('completed_at', completed)
+        : await table.upsert({ user_id: uid, item_id: item.id }, { onConflict: 'user_id,item_id', ignoreDuplicates: true })
+      if (result.error) throw result.error
+      await refreshProgress()
+    } catch {
+      setError('Checklist save failed.')
+      setRetry(() => () => toggle(item, completed))
+    } finally {
+      setSaving('')
+      write.current = false
+    }
+  }
+
+  const rows = Object.values(state.records)
+  const active = rows.find(row => row.kind === 'focus' && !row.value.finishedAt)
+  const interrupted = rows.filter(row => row.kind === 'attempt' && !row.value.finishedAt)
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0]
+  const review = reviewFor(state.records)
+  const repeat = review[0] && (studyDays.find(day => day.title === review[0].topic)?.lab ||
+    labs.find(lab => lab.title === review[0].topic) || labs.find(lab => lab.domain === review[0].domain))
+  const next = labs.find(lab => lab.id === interrupted?.value.labId) ||
+    scheduled.find(item => !done[item.id]) || repeat
+  const resumeItem = allItems.find(item => item.id === active?.value.itemId)
+  const count = resources.filter(item => done[item.id]).length
+  const pct = Math.round(count / resources.length * 100)
+  const filtered = resources.filter(item => (domain === 'all' || item.domain === domain) &&
+    (kind === 'All' || item.kind === kind) && (item.title + ' ' + item.detail + ' ' + item.source).toLowerCase().includes(query.trim().toLowerCase()))
+  const completedDays = studyDays.filter(day => done[day.lab.id] && done[day.read.id]).length
+
+  function dashboard(section) {
+    setView('dashboard')
+    setCoach(null)
+    if (section) scrollToSection(section)
+  }
+
+  function showLabs(lab = null) {
+    setSelectedLab(lab?.id || null)
+    setCoach(null)
+    setView('labs')
+    scrollToSection('lab-library')
+  }
+
+  function showFocus(item = null) {
+    setFocusChoice(item)
+    setCoach(null)
+    setView('focus')
+    scrollToSection('main-content')
+  }
+
+  function showCoach(item, position, day) {
+    const lesson = day || studyDays.find(candidate => candidate.day === item?.planDay)
+    const lab = item?.kind === 'Lab' && labForItem(labs, item)
+    const attempt = lab && rows.find(row => row.kind === 'attempt' && row.value.labId === lab.id && !row.value.finishedAt)
+    setCoach({ item, position: position || attempt?.value?.position, day: lesson })
+    scrollToSection('study-coach')
+  }
+
+  function showSavedCoach() {
+    const key = state.records['coach:latest']?.value.key || ''
+    const day = key.startsWith('day:') ? studyDays.find(candidate => 'day:' + candidate.day === key) : null
+    showCoach(allItems.find(item => item.id === key), undefined, day)
+  }
+
+  const status = <>
+    {error && <p className="error" role="alert">{error} {retry && <button onClick={retry}>Retry</button>}</p>}
+    {state.issue && <p className="error" role="alert">{state.issue.text} <button onClick={state.issue.retry || state.refresh}>{state.issue.retry ? 'Retry save' : 'Refresh'}</button></p>}
+  </>
+  const coachPanel = coach && <div id="study-coach"><Coach key={coach.item?.id || coach.day?.day || 'general'} target={coach}
+    state={state} focus={active} review={review} days={studyDays} onClose={() => setCoach(null)}/></div>
+
+  return <div className="layout">
+    <aside className="sidebar">
+      <div className="brand"><div className="mark" aria-hidden="true">✦</div><div><strong>STUDY / OS</strong><small>Identity Administrator</small></div></div>
+      <nav aria-label="Study navigation">
+        <button className={view === 'dashboard' && domain === 'all' ? 'active' : ''} onClick={() => { setDomain('all'); dashboard('main-content') }}>Overview</button>
+        <button onClick={() => dashboard('daily-roadmap')}>Roadmap</button>
+        <button className={view === 'labs' ? 'active' : ''} onClick={() => showLabs()}>Labs</button>
+        {domains.map(d => <button className={domain === d.id && view === 'dashboard' ? 'active' : ''} key={d.id}
+          onClick={() => { setDomain(d.id); dashboard('exam-blueprint') }}>{d.name}</button>)}
+      </nav>
+      <div className="account"><span className="muted" title={session.user.email}>{session.user.email}</span>
+        <button onClick={onPassword}>Set password</button>
+        <button onClick={async () => {
+          const { error: failure } = await supabase.auth.signOut({ scope: 'local' })
+          if (failure) setError(failure.message)
+        }}>Sign out</button>
+      </div>
+    </aside>
+    <main className="content" id="main-content">
+      <header className="header"><div><p className="eyebrow">MICROSOFT CERTIFICATIONS / SC-300</p><h1>Study Command Center</h1></div>
+        <div className="sync">☁ {saving || state.busy ? 'Saving…' : loaded && state.ready ? 'Cloud sync active' : 'Cloud sync'} <button aria-label="Refresh from cloud" onClick={() => { if (!write.current) refreshProgress(); if (!state.busy) state.refresh() }}>↻</button></div>
+      </header>
+      {status}
+      {view === 'focus' && <><Focus state={state} active={active} item={resumeItem} next={focusChoice || (loaded ? next : null)}
+        done={done[(resumeItem || focusChoice || next)?.id]} disabled={!loaded || Boolean(saving) || Boolean(done[(resumeItem || focusChoice || next)?.id])}
+        toggle={toggle} onExit={() => dashboard('main-content')} onCoach={showCoach}/>{coachPanel}</>}
+      {view === 'labs' && <>{coachPanel}<LabLibrary key={selectedLab || 'all'} labs={labs} state={state} done={done}
+        initialLab={selectedLab} onCoach={showCoach} onFocus={showFocus}/></>}
+      {view === 'dashboard' && <>
+        <section className="focus" aria-label="Study controls">
+          <div>
+            <h2>{active ? 'Resume your study session' : 'Start studying'}</h2>
+            <p>{(resumeItem || (loaded && next))?.title || 'Choose an activity from the roadmap or Lab Library.'}</p>
+          </div>
+          <div className="actions"><button className="primary" onClick={() => showFocus()}>{active ? 'Resume Session' : 'Start Studying'}</button>
+            <button onClick={() => showLabs()}>Lab Library</button><button onClick={showSavedCoach}>AI Study Coach</button></div>
+        </section>
+        {coachPanel}
+        <section className="focus" aria-label="Your Udemy course">
+          <div><p className="eyebrow">YOUR UDEMY COURSE · JOHN CHRISTOPHER</p><h2>Microsoft Identity and Access Administrator</h2></div>
+          <Link className="primary" url={udemyCourseURL}>Open Udemy Course</Link>
+        </section>
+        <section className="stats" aria-label="Study progress">
+          <div className="stat"><small>YOUR PROGRESS</small><strong>{loaded ? pct + '%' : '—'}</strong><progress aria-label="Checklist progress" value={count} max={resources.length}/><p>Checklist items marked complete</p></div>
+          <div className="stat"><small>COMPLETED</small><strong>{loaded ? count : '—'}<i> / {resources.length}</i></strong><p>{completedDays}/30 core study days</p></div>
+          <div className="stat"><small>EXAM DOMAINS</small><strong>4<i> domains</i></strong><p>Study time {Math.round(rows.filter(row => row.kind === 'focus' && row.value.finishedAt).reduce((total, row) => total + (row.value.studyMs || 0), 0) / 60000)} min</p></div>
+        </section>
+        {review.length > 0 && <section className="section"><h2>Topics to review</h2><ul>{review.slice(0, 5).map(entry => {
+          const day = studyDays.find(candidate => candidate.title === entry.topic)
+          const lab = day ? labForItem(labs, day.lab) : labs.find(candidate => candidate.title === entry.topic || candidate.domain === entry.domain)
+          return <li key={entry.topic}>{entry.topic} {lab && <button onClick={() => showLabs(lab)}>Practice lab</button>} <button onClick={() => showCoach(day ? undefined : lab, undefined, day)}>Review with AI</button></li>
+        })}</ul></section>}
+        <Blueprint domain={domain} setDomain={setDomain} done={done}/>
+        <section className="section" id="daily-roadmap">
+          <div className="section-title"><div><p className="eyebrow">FIVE-WEEK ROADMAP · 30 DAYS</p><h2>Your daily study plan</h2></div><span className="muted">{completedDays}/30 days complete</span></div>
+          <div className="week-tabs" role="group" aria-label="Select study week">
+            {weeks.map(w => <button key={w.id} className={week === w.id ? 'active' : ''} aria-pressed={week === w.id} onClick={() => { setWeek(w.id); setOpenDay(studyDays.find(day => day.week === w.id).day) }}><strong>{w.name}</strong><small>{w.subtitle}</small></button>)}
+          </div>
+          <div className="week-intro"><strong>{weeks[week - 1].days} · {weeks[week - 1].subtitle}</strong><p>{weeks[week - 1].description}</p></div>
+          <div className="day-list">{studyDays.filter(day => day.week === week).map(day => <Day key={day.day} day={day}
+            selected={openDay === day.day} onSelect={() => setOpenDay(openDay === day.day ? 0 : day.day)}
+            done={done} saving={saving} loaded={loaded} toggle={toggle} onLab={showLabs} onCoach={showCoach} onFocus={showFocus}/>)}</div>
+        </section>
+        <section className="section" id="resource-library">
+          <div className="section-title"><h2>Resource library</h2><span className="muted">{filtered.length} resources</span></div>
+          <details><summary>Microsoft video catalog</summary><p><Link url={microsoftPlaylist}>Official Microsoft Learn SC-300 playlist</Link></p>
+            <ul className="video-list">{[...trainingVideos, ...examVideos].map(video => <li key={video.id}><Video video={video}/></li>)}</ul>
+          </details>
+          <div className="toolbar"><div className="filters">{types.map(type => <button key={type} aria-pressed={kind === type} className={kind === type ? 'active' : ''} onClick={() => setKind(type)}>{type}</button>)}</div>
+            <input aria-label="Search study resources" placeholder="Search resources…" value={query} onChange={e => setQuery(e.target.value)}/></div>
+          <div className="items">{filtered.map(item => <article className={'item ' + (done[item.id] ? 'done' : '')} key={item.id}>
+            <div className="details"><small>{item.kind} · {item.mins} min · {item.source}</small><h3>{item.title}</h3><p>{item.detail}</p>
+              <Link url={item.url}>Open resource</Link>{item.kind === 'Lab' && <button className="resource-lab" onClick={() => showLabs(labForItem(labs, item))}>Lab history</button>}
+            </div><Completion item={item} {...{ done, loaded, saving, toggle }}/></article>)}
+          {filtered.length === 0 && <p className="empty">No resources match your filters.</p>}</div>
+        </section>
+        <footer>SC-300 Study Command Center · Private progress via Supabase</footer>
+      </>}
+    </main>
+  </div>
+}
+
+function Blueprint({ domain, setDomain, done }) {
+  return <section className="section" id="exam-blueprint">
+    <div className="section-title"><h2>Exam objectives</h2><Link url={examGuide}>Official exam guide</Link></div>
+    <p className="muted">Effective {effectiveDate} · Verified {verifiedDate}</p>
+    <div className="domains">{domains.map(d => {
+      const items = resources.filter(item => item.domain === d.id)
+      const n = items.filter(item => done[item.id]).length
+      return <button key={d.id} aria-pressed={domain === d.id} className={'domain ' + (domain === d.id ? 'selected' : '')}
+        onClick={() => setDomain(domain === d.id ? 'all' : d.id)}>
+        <small>{d.weight}</small><strong>{d.name}</strong><p>{d.summary}</p><progress aria-label={d.name + ' progress'} value={n} max={items.length}/><small>{n}/{items.length} complete</small>
+      </button>
+    })}</div>
+    <p className="muted">{weightingNote}</p>
+    {curriculum.filter(group => domain === 'all' || domain === group.domain).map(group => <details key={group.domain} className="objective-list">
+      <summary>{domains.find(d => d.id === group.domain).name}</summary>
+      <Link url={group.path}>Official Microsoft Learn path</Link>
+      {group.groups.map(skill => <div key={skill.title}><h3>{skill.title}</h3><p className="muted">Roadmap {skill.days.map(day => 'Day ' + day).join(', ')}</p><ul>{skill.skills.map(text => <li key={text}>{text}</li>)}</ul></div>)}
+    </details>)}
+  </section>
+}
+
+function Completion({ item, done, loaded, saving, toggle }) {
+  return <button className={'complete ' + (done[item.id] ? 'checked' : '')} aria-pressed={Boolean(done[item.id])}
+    disabled={!loaded || Boolean(saving)} onClick={() => toggle(item)}>{saving === item.id ? 'Saving…' : done[item.id] ? '✓ Completed' : 'Mark done'}</button>
+}
+
+function Video({ video }) {
+  return <><Link url={video.url}>{video.title}</Link> <span className="muted">({video.duration}{video.timestamp ? ', starts at ' + video.timestamp : ''})</span>
+    {video.chapters.length > 0 && <details><summary>Chapters</summary><ul>{video.chapters.map(([time, label]) => <li key={time}><Link url={chapterUrl(video, time)}>{time} {label}</Link></li>)}</ul></details>}</>
+}
+
+function Day({ day, selected, onSelect, done, loaded, saving, toggle, onLab, onFocus, onCoach }) {
+  const completed = [day.lab, day.read].filter(item => done[item.id]).length
+  const extra = labsForDay(labs, day.day)
+  const reading = supplementalReading(day.day)
+  const udemy = udemyForDay(day)
+  return <article className={'day-card ' + (selected ? 'expanded' : '')}>
+    <button className="day-head" aria-expanded={selected} onClick={onSelect}><span className="day-number">DAY {String(day.day).padStart(2, '0')}</span>
+      <span className="day-head-label"><strong>{day.title}</strong><small>{completed}/2 core tasks completed</small></span><span aria-hidden="true">{selected ? '−' : '+'}</span>
+    </button>
+    {selected && <div className="day-body"><p>{day.goal}</p>
+      <div className="day-task-row">{[day.lab, day.read].map(item => <div className="day-task" key={item.id}>
+        <span>{item.kind === 'Lab' ? 'Primary lab' : item.kind === 'Read' ? 'Microsoft Learn reading' : 'Practice assessment'} · {item.mins} min</span>
+        <Link url={item.url}>{item.title}</Link>
+        <div className="actions"><Completion {...{ item, done, loaded, saving, toggle }}/>
+          {item.kind === 'Lab' && <button onClick={() => onLab(labForItem(labs, item))}>Start or repeat lab</button>}
+          <button onClick={() => onFocus(item)}>Focus</button>
+        </div>
+      </div>)}</div>
+      <p className="day-note">{day.note}</p>
+      <div className="day-video"><strong>Microsoft video</strong><br/><Video video={day.video}/></div>
+      <div className="day-video"><strong>John Christopher · Udemy</strong><p>{udemy.title} <span className="muted">({udemy.verified ? 'public syllabus topic' : 'suggested topic, exact lesson unverified'})</span></p>
+        {udemy.simulation && <p>Simulation topic: {udemy.simulation}</p>}<Link url={udemyCourseURL}>Open Udemy Course</Link></div>
+      {(reading.length > 0 || extra.length > 0) && <details className="day-video"><summary>Optional labs and reading</summary>
+        <ul>{extra.map(lab => <li key={lab.id}><Link url={lab.url}>{lab.title}</Link> <button onClick={() => onLab(lab)}>Lab history</button></li>)}
+          {reading.map(item => <li key={item.url}><Link url={item.url}>{item.title}</Link></li>)}</ul>
+      </details>}
+      <div className="actions"><button onClick={() => onCoach(day.lab, undefined, day)}>Study with AI or take a knowledge check</button></div>
+    </div>}
+  </article>
+}
+
+function App() {
+  const [session, setSession] = useState(null)
+  const [booting, setBooting] = useState(configured)
+  const [password, setPassword] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (!supabase) return
+    let active = true
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, current) => {
+      if (!active) return
+      setSession(current)
+      setBooting(false)
+      if (event === 'PASSWORD_RECOVERY') setPassword(true)
+      if (event === 'SIGNED_OUT') setPassword(false)
+    })
+    supabase.auth.getSession().then(({ error: failure }) => {
+      if (active && failure) { setError(failure.message); setBooting(false) }
+    })
+    return () => { active = false; subscription.unsubscribe() }
+  }, [])
+  if (!configured) return <main className="login"><p>Supabase configuration missing. Check the Vite environment variables.</p></main>
+  if (booting) return <main className="login"><p>Signing you in…</p></main>
+  return <>{error && <p role="alert" className="error">{error}</p>}
+    {session ? <>
+      <div hidden={password}><Dashboard key={session.user.id} session={session} onPassword={() => setPassword(true)}/></div>
+      {password && <AuthForm setup onClose={() => setPassword(false)}/>}
+    </> : <AuthForm/>}</>
+}
+
 createRoot(document.getElementById('root')).render(<React.StrictMode><App/></React.StrictMode>)

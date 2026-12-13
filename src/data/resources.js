@@ -1,8 +1,8 @@
 export const domains = [
- {id:'identities', name:'User identities',weight:'20–25%',summary:'Users, groups, roles, hybrid & external identity'},
- {id:'access',name:'Authentication & access',weight:'25–30%',summary:'MFA, Conditional Access & Identity Protection'},
- {id:'workloads',name:'Workload identities',weight:'20–25%',summary:'Applications, service principals & managed identities'},
- {id:'governance',name:'Identity governance',weight:'20–25%',summary:'PIM, access reviews & entitlement management'}
+ {id:'identities', name:'Implement and manage user identities',weight:'20–25%',summary:'Users, groups, roles, hybrid & external identity'},
+ {id:'access',name:'Implement authentication and access management',weight:'25–30%',summary:'MFA, Conditional Access & Identity Protection'},
+ {id:'workloads',name:'Plan and implement workload identities',weight:'20–25%',summary:'Applications, service principals & managed identities'},
+ {id:'governance',name:'Plan and automate identity governance',weight:'20–25%',summary:'PIM, access reviews & entitlement management'}
 ]
 const course='https://learn.microsoft.com/en-us/training/courses/sc-300t00'
 const guide='https://learn.microsoft.com/en-us/credentials/certifications/resources/study-guides/sc-300'
@@ -22,9 +22,9 @@ export const resources=[
  {id:'packages',domain:'governance',kind:'Lab',mins:30,title:'Create an access package',source:'Microsoft Learn · guided exercise',url:"https://learn.microsoft.com/en-us/entra/id-governance/entitlement-management-access-package-create",detail:'Practice entitlement management in a test tenant.'},
  {id:'pim',domain:'governance',kind:'Lab',mins:30,title:'Privileged Identity Management',source:'Microsoft official labs',url:"https://microsoftlearning.github.io/SC-300-Identity-and-Access-Administrator/Instructions/Labs/Lab_26_ConfigurePrivilegedIdentityManagementForAADRoles.html",detail:'Explore eligible roles, activation and licensing.'},
  {id:'reviews',domain:'governance',kind:'Lab',mins:25,title:'Run an access review',source:'Microsoft official labs',url:"https://microsoftlearning.github.io/SC-300-Identity-and-Access-Administrator/Instructions/Labs/Lab_25_CreatingAccessReviewsForUsers.html",detail:'Understand review approvals and consequences.'},
- {id:'channel9',domain:'governance',kind:'Video',mins:20,title:'Microsoft Learn Shows / Channel 9 SC-300',source:'Microsoft Learn Shows',url:'https://learn.microsoft.com/en-us/shows/on-demand-instructor-led-training-series/sc-300-module-7',detail:'Watch an official instructor-led module.'},
+ {id:'channel9',domain:'governance',kind:'Video',mins:20,title:'Microsoft Learn Shows / Channel 9 SC-300',source:'Microsoft Learn Shows',url:'https://learn.microsoft.com/en-us/shows/on-demand-instructor-led-training-series/sc-300-module-7',detail:'Archived instructor-led training. Portal labels and measured objectives may differ from the current exam.'},
  {id:'objectives',domain:'governance',kind:'Read',mins:15,title:'Current exam skills outline',source:'Microsoft Learn',url:guide,detail:'Check measured skills and topic gaps.'},
- {id:'practice',domain:'access',kind:'Practice',mins:25,title:'SC-300 practice assessment',source:'Microsoft Learn',url:'https://learn.microsoft.com/en-us/credentials/certifications/exams/sc-300/',detail:'Use the official practice resources.'}
+ {id:'practice',domain:'access',kind:'Practice',mins:25,title:'Legacy SC-300 practice assessment',source:'Microsoft Learn',url:'https://aka.ms/SC300-LearnPA',detail:'Older Microsoft Learn assessment. Prefer the AI Skills Navigator assessment.'}
 ,
  {"id":"mslearn-lab-graph-bulk","domain":"identities","kind":"Lab","mins":20,"title":"Bulk provision users with Graph PowerShell","source":"Microsoft Learn · exercise","url":"https://learn.microsoft.com/en-us/training/modules/provision-govern-identities-entra/4-exercise-bulk-provision-graph-powershell","detail":"Create and verify test accounts using Graph PowerShell and CSV input. Use only test users and remove them afterward."},
  {"id":"mslearn-lab-admin-unit","domain":"identities","kind":"Lab","mins":20,"title":"Delegate administration with administrative units","source":"Microsoft Learn · exercise","url":"https://learn.microsoft.com/en-us/training/modules/provision-govern-identities-entra/8-exercise-scope-administrative-unit","detail":"Scope a helpdesk role to a regional unit and test allowed versus denied password resets. Requires appropriate licensing."},
